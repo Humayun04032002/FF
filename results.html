@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ইনফার্নো কাপ - টুর্নামেন্ট রেজাল্ট</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+
+    <style>
+        :root {
+            --primary: #ff003c;
+            --secondary: #00e5ff;
+            --bg-dark: #070707;
+            --glass-bg: rgba(25, 25, 25, 0.75);
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            font-family: 'Hind Siliguri', sans-serif;
+            background-color: var(--bg-dark);
+            color: #E0E0E0;
+            background-image: 
+                linear-gradient(to bottom, rgba(7,7,7,0.85), rgba(7,7,7,0.98)),
+                url('https://placehold.co/1920x1080/0f0f0f/ff003c/png?text=Tournament+Results'); 
+            background-size: cover;
+            background-attachment: fixed;
+            min-height: 100vh;
+        }
+
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+
+        /* Rank Highlight Styles */
+        .rank-gold {
+            background-color: rgba(255, 215, 0, 0.15);
+            border-left: 5px solid #FFD700;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+        }
+        .rank-silver {
+            background-color: rgba(192, 192, 192, 0.15);
+            border-left: 5px solid #C0C0C0;
+            box-shadow: 0 0 10px rgba(192, 192, 192, 0.4);
+        }
+        .rank-bronze {
+            background-color: rgba(205, 127, 50, 0.15);
+            border-left: 5px solid #CD7F32;
+            box-shadow: 0 0 8px rgba(205, 127, 50, 0.3);
+        }
+
+        /* Hover and Table Styling */
+        .result-table thead th {
+            background-color: rgba(255, 0, 60, 0.1);
+            border-bottom: 2px solid var(--primary);
+        }
+        .result-table tbody tr {
+            border-bottom: 1px solid #333;
+            transition: background-color 0.2s, box-shadow 0.2s;
+        }
+        .result-table tbody tr:hover {
+            background-color: #1a1a1a;
+            box-shadow: 0 0 5px rgba(0, 229, 255, 0.3);
+        }
+
+        /* Match Summary Card Glow */
+        #winner-announcement {
+            animation: pulse-glow 2s infinite alternate;
+        }
+
+        @keyframes pulse-glow {
+            from { box-shadow: 0 0 10px var(--primary), 0 0 20px rgba(255, 0, 60, 0.5); }
+            to { box-shadow: 0 0 20px var(--primary), 0 0 30px rgba(255, 0, 60, 0.8); }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <header class="text-center mb-10 glass-card p-6">
+        <h1 class="text-4xl md:text-5xl font-extrabold text-white" style="text-shadow: 0 0 15px var(--primary);">
+            ইনফার্নো কাপ: টুর্নামেন্ট রেজাল্ট
+        </h1>
+        <p id="event-name" class="text-xl text-gray-400 mt-2">ফলাফল লোড হচ্ছে...</p>
+    </header>
+
+    <div id="summary-section" class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-12">
+        <div id="winner-announcement" class="glass-card p-6 text-center lg:col-span-2">
+            <h2 class="text-3xl font-bold text-yellow-300 mb-2 flex items-center justify-center">
+                🏆 চ্যাম্পিয়ন দল 🏆
+            </h2>
+            <p id="winner-team" class="text-5xl font-extrabold text-white">...</p>
+            <p id="winner-stats" class="text-lg text-gray-300 mt-2"></p>
+        </div>
+
+        <div class="glass-card p-6 text-center">
+            <h2 class="text-xl font-semibold text-gray-300 mb-2">টুর্নামেন্টের মোট তথ্য</h2>
+            <div class="space-y-2">
+                <p class="flex justify-between border-b border-gray-700 pb-1">মোট ম্যাচ সম্পন্ন: <span id="total-matches" class="font-bold text-secondary">0</span></p>
+                <p class="flex justify-between border-b border-gray-700 pb-1">মোট কিল: <span id="overall-kills" class="font-bold text-secondary">0</span></p>
+                <p class="flex justify-between pb-1">মোট অংশগ্রহণকারী দল: <span id="total-teams-count" class="font-bold text-secondary">0</span></p>
+            </div>
+        </div>
+    </div>
+
+    <section class="mb-12">
+        <div class="glass-card p-6">
+            <h2 class="text-3xl font-bold mb-6 text-white" style="text-shadow: 0 0 8px var(--secondary);">
+                ওভারঅল লিডারবোর্ড
+            </h2>
+            <div class="overflow-x-auto">
+                <table id="leaderboard-table" class="result-table w-full text-sm text-left">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="px-4 py-3">র‍্যাঙ্ক</th>
+                            <th scope="col" class="px-4 py-3">দলের নাম</th>
+                            <th scope="col" class="px-4 py-3">মোট কিল পয়েন্ট</th>
+                            <th scope="col" class="px-4 py-3">মোট প্লেসমেন্ট পয়েন্ট</th>
+                            <th scope="col" class="px-4 py-3">মোট পয়েন্ট</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        </tbody>
+                </table>
+                <p id="leaderboard-status" class="text-center py-8 text-gray-500">ফলাফল লোড হচ্ছে...</p>
+            </div>
+        </div>
+    </section>
+
+    <section id="match-results-section">
+        <div class="glass-card p-6">
+            <h2 class="text-3xl font-bold mb-6 text-white" style="text-shadow: 0 0 8px var(--primary);">
+                ম্যাচভিত্তিক ফলাফল
+            </h2>
+            <div id="match-results-container" class="space-y-8">
+                </div>
+        </div>
+    </section>
+
+    <footer class="text-center text-sm text-gray-600 mt-10">
+        &copy; ইনফার্নো কাপ রেজাল্ট সিস্টেম। ফায়ারবেস দ্বারা চালিত।
+    </footer>
+
+    <script>
+        // *** 1. আপনার Firebase কনফিগারেশন এখানে যুক্ত করুন ***
+        // আপনার অ্যাডমিন প্যানেল থেকে পাওয়া firebaseConfig অবজেক্টটি এখানে হুবহু পেস্ট করুন।
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY_HERE",
+            authDomain: "YOUR_AUTH_DOMAIN_HERE",
+            projectId: "YOUR_PROJECT_ID_HERE",
+            storageBucket: "YOUR_STORAGE_BUCKET_HERE",
+            messagingSenderId: "YOUR_MESSAGING_SENDER_ID_HERE",
+            appId: "YOUR_APP_ID_HERE"
+        };
+        // ************************************************************
+
+        // Initialize Firebase
+        const app = firebase.initializeApp(firebaseConfig);
+        const db = app.firestore();
+
+        const STATE_DOC_PATH = 'system/ff_admin_state';
+
+        // Utility to map team ID to team Name
+        let TEAM_MAP = {}; 
+
+        // 7. Auto Calculation Function (Same as in Admin Panel)
+        const calculateMatchScore = (matchResult) => {
+            const teamScores = {};
+
+            // Initialize all teams
+            Object.keys(TEAM_MAP).forEach(teamId => {
+                teamScores[teamId] = { kill: 0, placement: 0, total: 0 };
+            });
+
+            // Process results
+            matchResult.forEach(entry => {
+                const teamId = entry.teamId;
+                const kills = entry.kills || 0;
+                const placement = entry.placement || 0; 
+                
+                teamScores[teamId].kill += kills;
+                teamScores[teamId].placement += placement;
+                // Feature 7: Total Points = Kill Points + Placement Points
+                teamScores[teamId].total = teamScores[teamId].kill + teamScores[teamId].placement;
+            });
+            
+            // Convert to array and map team names
+            return Object.keys(teamScores).map(teamId => ({
+                teamId,
+                teamName: TEAM_MAP[teamId],
+                killPoints: teamScores[teamId].kill,
+                placementPoints: teamScores[teamId].placement,
+                totalPoints: teamScores[teamId].total
+            }));
+        };
+
+        // 2 & 7. Calculate Overall Leaderboard
+        const calculateOverallLeaderboard = (teams, schedule) => {
+            if (!schedule || schedule.length === 0) return [];
+            
+            const overallScores = {};
+
+            // Initialize scores for all teams
+            teams.forEach(team => {
+                overallScores[team.id] = { 
+                    teamId: team.id,
+                    teamName: team.name, 
+                    killPoints: 0, 
+                    placementPoints: 0, 
+                    totalPoints: 0 
+                };
+            });
+
+            // Aggregate scores from all matches
+            schedule.forEach(match => {
+                if (match.result && match.result.length > 0) {
+                    const matchScores = calculateMatchScore(match.result);
+                    
+                    matchScores.forEach(score => {
+                        if (overallScores[score.teamId]) {
+                            overallScores[score.teamId].killPoints += score.killPoints;
+                            overallScores[score.teamId].placementPoints += score.placementPoints;
+                            overallScores[score.teamId].totalPoints += score.totalPoints;
+                        }
+                    });
+                }
+            });
+
+            // Convert to array and sort (Feature 2 & 7: Auto Sort by Total Points)
+            const leaderboard = Object.values(overallScores).sort((a, b) => b.totalPoints - a.totalPoints);
+            
+            return leaderboard;
+        };
+
+
+        // 2 & 9. Render Overall Leaderboard
+        const renderLeaderboard = (leaderboard) => {
+            const tbody = document.getElementById('leaderboard-table').getElementsByTagName('tbody')[0];
+            tbody.innerHTML = '';
+            
+            if (leaderboard.length === 0) {
+                document.getElementById('leaderboard-status').textContent = 'এখনো কোনো ফলাফল ইনপুট করা হয়নি।';
+                return;
+            }
+            document.getElementById('leaderboard-status').style.display = 'none';
+
+            let totalKills = 0;
+            let totalPlacement = 0;
+            
+            leaderboard.forEach((team, index) => {
+                const rank = index + 1;
+                let rankClass = '';
+                
+                // Feature 2: Highlight Top 3 Teams
+                if (rank === 1) rankClass = 'rank-gold';
+                else if (rank === 2) rankClass = 'rank-silver';
+                else if (rank === 3) rankClass = 'rank-bronze';
+
+                totalKills += team.killPoints;
+                totalPlacement += team.placementPoints;
+
+                const row = tbody.insertRow();
+                row.className = `transition duration-200 ${rankClass}`;
+                
+                row.innerHTML = `
+                    <td class="px-4 py-3 font-extrabold text-lg">${rank}</td>
+                    <td class="px-4 py-3">${team.teamName}</td>
+                    <td class="px-4 py-3 text-center">${team.killPoints}</td>
+                    <td class="px-4 py-3 text-center">${team.placementPoints}</td>
+                    <td class="px-4 py-3 text-center font-bold text-xl text-primary">${team.totalPoints}</td>
+                `;
+            });
+
+            // Feature 4: Update Overall Stats
+            document.getElementById('overall-kills').textContent = totalKills;
+            document.getElementById('overall-placement').textContent = totalPlacement; // (Hidden in current UI, but good to calculate)
+            
+            // Feature 9: Winner Announcement
+            if (leaderboard.length > 0) {
+                const winner = leaderboard[0];
+                document.getElementById('winner-team').textContent = winner.teamName;
+                document.getElementById('winner-stats').textContent = `মোট পয়েন্ট: ${winner.totalPoints} | মোট কিল: ${winner.killPoints}`;
+            }
+        };
+
+        // 1. Render Match Results Table
+        const renderMatchResults = (schedule) => {
+            const container = document.getElementById('match-results-container');
+            container.innerHTML = '';
+            
+            if (!schedule || schedule.length === 0) {
+                container.innerHTML = `<p class="text-center py-8 text-gray-500">কোনো ম্যাচ শিডিউল করা বা ফলাফল ইনপুট করা হয়নি।</p>`;
+                return;
+            }
+
+            // Iterate over each match in the schedule
+            schedule.forEach(match => {
+                if (!match.result || match.result.length === 0) return; // Skip if no results
+
+                const matchScores = calculateMatchScore(match.result);
+                // Match Winner (Team with highest total points in this match)
+                const matchWinner = matchScores.sort((a, b) => b.totalPoints - a.totalPoints)[0];
+                
+                // Calculate match total kills and placement points
+                const totalMatchKills = matchScores.reduce((sum, score) => sum + score.killPoints, 0);
+                const totalMatchPlacement = matchScores.reduce((sum, score) => sum + score.placementPoints, 0);
+
+                // Sort results by total points for display in the match table
+                matchScores.sort((a, b) => b.totalPoints - a.totalPoints);
+
+
+                let tableHtml = matchScores.map((score, index) => {
+                    const rank = index + 1;
+                    let rankClass = '';
+                    if (rank === 1) rankClass = 'rank-gold text-white font-bold';
+                    
+                    return `
+                        <tr class="${rankClass}">
+                            <td class="px-4 py-3 text-center">${rank}</td>
+                            <td class="px-4 py-3">${score.teamName}</td>
+                            <td class="px-4 py-3 text-center">${score.killPoints}</td>
+                            <td class="px-4 py-3 text-center">${score.placementPoints}</td>
+                            <td class="px-4 py-3 text-center font-semibold text-lg">${score.totalPoints}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                const matchCard = document.createElement('div');
+                matchCard.className = 'glass-card p-5 mb-8';
+                matchCard.innerHTML = `
+                    <div class="mb-4 pb-3 border-b border-gray-700 md:flex md:justify-between md:items-center">
+                        <div>
+                            <h3 class="text-2xl font-bold text-primary">${match.name} <span class="text-gray-500 text-base">(${match.group})</span></h3>
+                            <p class="text-gray-400 text-sm mt-1">
+                                <span class="mr-3">ম্যাপ: <span class="font-semibold text-white">${match.map || 'N/A'}</span></span>
+                                <span>সময়: <span class="font-semibold text-white">${match.date} ${match.time}</span></span>
+                            </p>
+                        </div>
+                        <div class="mt-4 md:mt-0 p-3 rounded-lg shadow-lg text-center bg-gray-900 border border-secondary" style="box-shadow: 0 0 10px rgba(0, 229, 255, 0.4);">
+                            <p class="text-xs text-secondary">উইনার:</p>
+                            <p class="text-xl font-extrabold text-white">${matchWinner.teamName}</p>
+                            <p class="text-xs text-gray-400">মোট কিল: ${totalMatchKills} | মোট প্লেসমেন্ট: ${totalMatchPlacement}</p>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="result-table w-full text-sm text-left">
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="px-4 py-3 text-center">র‍্যাঙ্ক</th>
+                                    <th scope="col" class="px-4 py-3">দলের নাম</th>
+                                    <th scope="col" class="px-4 py-3 text-center">কিল পয়েন্ট</th>
+                                    <th scope="col" class="px-4 py-3 text-center">প্লেসমেন্ট পয়েন্ট</th>
+                                    <th scope="col" class="px-4 py-3 text-center">মোট পয়েন্ট</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${tableHtml}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+                container.appendChild(matchCard);
+            });
+        };
+
+
+        // Main Fetch and Render Function
+        const fetchResults = () => {
+            const status = document.getElementById('leaderboard-status');
+            status.textContent = 'ফায়ারবেস থেকে ডেটা লোড হচ্ছে...';
+
+            db.collection('system').doc('ff_admin_state').get()
+                .then(doc => {
+                    if (!doc.exists) {
+                        status.textContent = 'ফায়ারবেসে কোনো টুর্নামেন্ট ডেটা পাওয়া যায়নি। অ্যাডমিন প্যানেল চেক করুন।';
+                        document.getElementById('event-name').textContent = 'ডেটা পাওয়া যায়নি';
+                        return;
+                    }
+
+                    const data = doc.data();
+                    const activeEvent = data.activeEvent;
+
+                    if (!activeEvent || !activeEvent.teams || !activeEvent.schedule) {
+                        status.textContent = 'ইভেন্টের ডেটা অসম্পূর্ণ।';
+                        document.getElementById('event-name').textContent = 'ডেটা অসম্পূর্ণ';
+                        return;
+                    }
+
+                    // Build Team Map (ID -> Name)
+                    activeEvent.teams.forEach(team => {
+                        TEAM_MAP[team.id] = team.name;
+                    });
+                    
+                    // Update Header and Stats
+                    document.getElementById('event-name').textContent = activeEvent.name;
+                    document.getElementById('total-teams-count').textContent = activeEvent.teams.length;
+                    document.getElementById('total-matches').textContent = activeEvent.schedule.length;
+
+                    // 1, 2, 7. Calculate and Render
+                    const overallLeaderboard = calculateOverallLeaderboard(activeEvent.teams, activeEvent.schedule);
+                    
+                    renderLeaderboard(overallLeaderboard);
+                    renderMatchResults(activeEvent.schedule);
+
+                })
+                .catch(error => {
+                    console.error("Error fetching data: ", error);
+                    status.textContent = `ডেটা লোড করতে ব্যর্থ: ${error.message}`;
+                    document.getElementById('event-name').textContent = 'সংযোগ ব্যর্থ';
+                });
+        };
+
+        // Start fetching data when the page loads
+        fetchResults();
+
+    </script>
+</body>
+</html>

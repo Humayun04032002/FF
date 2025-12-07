@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ইনফার্নো কাপ - অ্যাডমিন কন্ট্রোল প্যানেল</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+    <style>
+        /* কালার প্লেট আপডেট: ব্যাকগ্রাউন্ড গভীর করা এবং অ্যাকসেন্ট আরও শার্প করা */
+        :root {
+            --primary: #ff003c;    /* শার্প রেড */
+            --secondary: #00e5ff;  /* নিয়ন সায়ান (নতুন অ্যাকসেন্ট) */
+            --bg-dark: #070707;    /* গভীর কালো ব্যাকগ্রাউন্ড */
+            --bg-light: #181818;
+            --glass-bg: rgba(25, 25, 25, 0.75); /* গ্লাস ইফেক্টকে আরও গাঢ় করা */
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --neon-glow: 0 0 10px rgba(255, 0, 60, 0.6);
+        }
+
+        body {
+            font-family: 'Hind Siliguri', sans-serif;
+            background-color: var(--bg-dark);
+            color: #E0E0E0; /* হালকা সাদা টেক্সট */
+            background-image: 
+                linear-gradient(to bottom, rgba(7,7,7,0.85), rgba(7,7,7,0.98)),
+                url('https://placehold.co/1920x1080/0f0f0f/ff003c/png?text=Tournament+System'); 
+            background-size: cover;
+            background-attachment: fixed;
+            min-height: 100vh;
+        }
+
+        /* প্রফেশনাল গ্লাস কার্ড ডিজাইন */
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        .glass-card:hover {
+             border-color: rgba(255, 0, 60, 0.4);
+        }
+        
+        /* নিয়ন টেক্সট: আরও সূক্ষ্ম ও শার্প গ্লো */
+        .neon-text { 
+            color: white; 
+            text-shadow: 0 0 5px var(--primary), 0 0 10px var(--primary); 
+        }
+
+        /* প্রাথমিক বাটন ডিজাইন: পরিষ্কার গ্রেডিয়েন্ট ও ফোকাসড শ্যাডো */
+        .btn-primary {
+            background: linear-gradient(90deg, #cc0030, #ff003c);
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 10px rgba(255, 0, 60, 0.4);
+            border: none;
+        }
+        .btn-primary:hover {
+            box-shadow: 0 6px 20px var(--primary);
+            background: linear-gradient(90deg, #ff003c, #cc0030);
+            transform: translateY(-1px);
+        }
+
+        /* ইনপুট ফিল্ড ডিজাইন: পরিষ্কার ফোকাস স্টেট */
+        .custom-input {
+            background: var(--bg-light);
+            border: 1px solid #444;
+            color: #E0E0E0;
+            border-radius: 8px;
+            transition: border-color 0.3s;
+        }
+        .custom-input:focus {
+            border-color: var(--secondary);
+            box-shadow: 0 0 8px rgba(0, 229, 255, 0.5); /* সায়ান ফোকাস রিং */
+            outline: none;
+        }
+
+        /* স্লট বক্স ডিজাইন: ডেটা পরিষ্কার করা */
+        .slot-box {
+            background: var(--bg-light);
+            border: 1px solid #333;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+        .slot-box.filled {
+            background: var(--primary); /* পূর্ন স্লটের জন্য প্রাইমারি কালার */
+            background-image: linear-gradient(135deg, rgba(255, 0, 60, 0.8), rgba(150, 0, 30, 0.8));
+            border-color: var(--secondary);
+            box-shadow: 0 0 5px rgba(0, 229, 255, 0.5);
+        }
+
+        /* ট্যাব বাটন ডিজাইন: মডার্ন সিলেকশন স্টাইল */
+        .tab-button {
+            border: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        .tab-button.active {
+            background-color: var(--primary);
+            color: white;
+            box-shadow: 0 2px 8px var(--primary);
+            border-color: var(--secondary);
+        }
+        .tab-button:not(.active):hover {
+            background-color: #222;
+        }
+        
+        /* অতিরিক্ত ডেটা টেবিল স্টাইল (অ্যাডমিন প্যানেলের জন্য) */
+        .data-table th, .data-table td {
+            padding: 10px;
+            text-align: left;
+        }
+        .data-table th {
+            background-color: rgba(255, 0, 60, 0.1); /* হালকা লাল ব্যাকগ্রাউন্ড */
+            border-bottom: 2px solid var(--primary);
+        }
+        .data-table tbody tr {
+            border-bottom: 1px solid #333;
+        }
+        .data-table tbody tr:hover {
+            background-color: #121212;
+        }
+
+        /* নেভিগেশন স্টাইল */
+        .nav-link.active {
+            color: var(--primary);
+            border-bottom: 2px solid var(--primary);
+        }
+    </style>
+</head>
+<body class="pb-20">
+
+    <nav class="fixed top-0 w-full z-50 glass-card border-b border-gray-800">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center gap-2 cursor-pointer" onclick="renderHome()">
+                <i data-lucide="flame" class="text-[#ff003c]"></i>
+                <h1 class="text-2xl font-bold tracking-wider">INFERNO<span class="text-[#ff003c]">CUP</span></h1>
+            </div>
+            
+            <div class="hidden md:flex gap-6 text-sm font-semibold uppercase">
+                <button id="nav-home" onclick="renderHome()" class="nav-link hover:text-[#ff003c]">হোম</button>
+                <button id="nav-reg" onclick="renderRegistration()" class="nav-link hover:text-[#ff003c]">রেজিস্ট্রেশন</button>
+                <button id="nav-slots" onclick="renderSlots()" class="nav-link hover:text-[#ff003c]">স্লট</button>
+                <a href="results.html" target="_blank" class="nav-link hover:text-[#00e5ff] text-[#00e5ff]">ফলাফল (পাবলিক)</a>
+                <button id="nav-admin" onclick="renderAdmin()" class="nav-link text-gray-400 hover:text-white">অ্যাডমিন</button>
+            </div>
+            
+            <button class="md:hidden text-white" onclick="document.getElementById('mob-menu').classList.toggle('hidden')">
+                <i data-lucide="menu"></i>
+            </button>
+        </div>
+        <div id="mob-menu" class="hidden md:hidden bg-black p-4 flex flex-col gap-3 text-center border-b border-[#ff003c]">
+            <button onclick="renderHome()" class="nav-link-mobile py-2 hover:bg-gray-900 rounded">হোম</button>
+            <button onclick="renderRegistration()" class="nav-link-mobile py-2 hover:bg-gray-900 rounded">রেজিস্ট্রেশন</button>
+            <button onclick="renderSlots()" class="nav-link-mobile py-2 hover:bg-gray-900 rounded">স্লট</button>
+            <a href="results.html" target="_blank" class="nav-link-mobile py-2 text-[#00e5ff] hover:bg-gray-900 rounded">ফলাফল (পাবলিক)</a>
+            <button onclick="renderAdmin()" class="nav-link-mobile py-2 text-gray-400 hover:text-white">অ্যাডমিন</button>
+        </div>
+    </nav>
+
+    <main id="app" class="container mx-auto px-4 mt-28 min-h-screen space-y-12">
+        <div class="text-center py-20"><i data-lucide="loader" class="animate-spin w-10 h-10 mx-auto text-[#ff003c]"></i> <p class="mt-4">ডেটা লোড হচ্ছে...</p></div>
+    </main>
+
+    <footer class="text-center py-6 text-gray-500 text-sm mt-10 glass-card">
+        <p>সর্বস্বত্ব সংরক্ষিত © ২০২৫ ইনফার্নো কাপ।</p>
+    </footer>
+
+    <script>
+        // === FIREBASE CONFIGURATION & INITIALIZATION ===
+        const firebaseConfig = {
+            apiKey: "AIzaSyA781Uzp1W7w1OSWrkd1aJhdzvPunHJRcY",
+            authDomain: "ffturnament-e2a0f.firebaseapp.com",
+            projectId: "ffturnament-e2a0f",
+            storageBucket: "ffturnament-e2a0f.firebasestorage.app",
+            messagingSenderId: "770673917716",
+            appId: "1:770673917716:web:5c7ce1ec3af552eb178c01",
+            measurementId: "G-BBCKMVX1B0"
+        };
+        
+        let db;
+        let dataRef;
+
+        // === STATE MANAGEMENT & INITIALIZATION ===
+        let STATE = {
+            // Default PIN is 9999, stored as "9999" reversed and then base64 encoded
+            adminPinHash: btoa("9999".split('').reverse().join('')),
+            events: [], // Holds all tournament data
+            notices: [] // Global notices
+        };
+
+        window.onload = async () => {
+            lucide.createIcons();
+            
+            // Initialize Firebase
+            try {
+                firebase.initializeApp(firebaseConfig);
+                db = firebase.firestore();
+                dataRef = db.collection('system').doc('ff_admin_state');
+                await loadData();
+            } catch (error) {
+                console.error("Firebase Initialization Error:", error);
+                alert("Firebase লোড করতে ব্যর্থ। কনসোল দেখুন।");
+                renderHome(); // Fallback to render, likely showing empty data
+            }
+
+            setInterval(updateCountdowns, 1000);
+        };
+        
+        // --- ASYNCHRONOUS DATA PERSISTENCE ---
+
+        async function loadData() {
+            try {
+                const doc = await dataRef.get();
+                if (doc.exists) {
+                    const loadedState = doc.data();
+                    // Merge loaded data with default state (retaining adminPinHash)
+                    STATE.events = loadedState.events || [];
+                    STATE.notices = loadedState.notices || [];
+                    // Ensure the state has at least one event if empty (for initial setup)
+                    if (STATE.events.length === 0) {
+                        createInitialEvents();
+                    }
+                } else {
+                    // Initialize with default events if no document exists
+                    await createInitialEvents(true);
+                }
+                renderHome();
+            } catch (error) {
+                console.error("Error loading data from Firestore:", error);
+                alert("Firestore থেকে ডেটা লোড করতে সমস্যা হয়েছে।");
+                renderHome(); // Render with empty state on error
+            }
+        }
+
+        async function saveData() {
+            try {
+                // Only save the dynamic parts of the state
+                await dataRef.set({
+                    events: STATE.events,
+                    notices: STATE.notices
+                });
+            } catch (error) {
+                console.error("Error saving data to Firestore:", error);
+                alert("Firestore এ ডেটা সংরক্ষণ করতে সমস্যা হয়েছে।");
+            }
+        }
+
+        async function createInitialEvents(shouldSave = false) {
+            // Initial demo data
+            createEvent("গ্র্যান্ড চ্যাম্পিয়নশিপ (সিজন ৫)", 48, "২৫০ টাকা", getFutureDate(3)); 
+            createEvent("ডেইলি স্ক্রিমস (গ্রুপ এ)", 12, "৫০ টাকা", getFutureDate(1));
+            if (shouldSave) {
+                await saveData();
+            }
+        }
+
+        // --- UTILITY FUNCTIONS ---
+
+        // NEW: Helper to calculate overall team scores (for Admin view)
+        function calculateOverallLeaderboard(event) {
+            if (!event.schedule || event.schedule.length === 0) return [];
+            
+            const overallScores = {};
+            // Only consider approved teams for the leaderboards
+            const teams = event.teams.filter(t => t.status === 'approved'); 
+
+            // Initialize scores for all approved teams
+            teams.forEach(team => {
+                overallScores[team.id] = { 
+                    teamId: team.id,
+                    teamName: team.name, 
+                    killPoints: 0, 
+                    placementPoints: 0, 
+                    totalPoints: 0 
+                };
+            });
+
+            // Aggregate scores from all matches
+            event.schedule.forEach(match => {
+                if (match.results && match.results.length > 0) {
+                    match.results.forEach(score => {
+                         if (overallScores[score.teamId]) {
+                            // Score object has properties 'kill' and 'placement' from sch.results structure
+                            overallScores[score.teamId].killPoints += (score.kill || 0);
+                            overallScores[score.teamId].placementPoints += (score.placement || 0);
+                        }
+                    });
+                }
+            });
+
+            // Final calculation and sort
+            const leaderboard = Object.values(overallScores).map(score => {
+                score.totalPoints = score.killPoints + score.placementPoints;
+                return score;
+            }).sort((a, b) => b.totalPoints - a.totalPoints);
+            
+            return leaderboard;
+        }
+        
+        function getFutureDate(days) {
+            const date = new Date();
+            date.setDate(date.getDate() + days);
+            return date.toISOString().slice(0, 16);
+        }
+
+        function createEvent(name, slots, fee, time) {
+            const newEvent = {
+                id: Date.now(),
+                name: name,
+                slots: parseInt(slots),
+                fee: fee,
+                time: time,
+                teams: [], 
+                schedule: [], 
+                archive: null
+            };
+            STATE.events.push(newEvent);
+        }
+
+        function setActiveNav(pageId) {
+            document.querySelectorAll('.nav-link').forEach(btn => btn.classList.remove('active'));
+            const navBtn = document.getElementById(`nav-${pageId}`);
+            if (navBtn) navBtn.classList.add('active');
+            document.getElementById('mob-menu').classList.add('hidden');
+        }
+
+        function updateCountdowns() {
+            const timers = document.querySelectorAll('.countdown-timer');
+            timers.forEach(timer => {
+                const targetStr = timer.getAttribute('data-time');
+                const targetDate = new Date(targetStr).getTime();
+                const now = new Date().getTime();
+                const diff = targetDate - now;
+
+                if (diff < 0) {
+                    timer.innerHTML = "ম্যাচ শুরু হয়ে গেছে";
+                    timer.classList.add('text-gray-500');
+                    timer.classList.remove('text-[#ff003c]');
+                    return;
+                }
+                
+                timer.classList.add('text-[#ff003c]');
+
+                const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+                const h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                const s = Math.floor((diff % (1000 * 60)) / 1000);
+
+                timer.innerHTML = `${d} দিন ${h} ঘণ্টা ${m} মিনিট ${s} সেকেন্ড`;
+            });
+        }
+        
+        // === RENDER PAGES ===
+
+        // 1. হোম পেজ (নোটিশসহ)
+        function renderHome() {
+            setActiveNav('home');
+            const app = document.getElementById('app');
+            let eventsHtml = '';
+
+            STATE.events.forEach(ev => {
+                const filled = ev.teams.filter(t => t.status === 'approved').length;
+                eventsHtml += `
+                    <div class="glass-card p-6 md:p-8 mb-6 relative overflow-hidden group">
+                        <div class="absolute -top-3 -right-3 bg-[#ffe600] text-black font-bold px-4 py-1 rounded-bl-xl text-sm z-10">
+                            ফি: ${ev.fee}
+                        </div>
+                        
+                        <h2 class="text-3xl font-bold neon-text mb-2">${ev.name}</h2>
+                        <p class="text-gray-400 mb-4 text-sm">মোট স্লট: ${ev.slots} | পূরণ হয়েছে: ${filled}</p>
+
+                        <div class="flex items-center gap-3 mb-6 font-mono text-xl md:text-2xl text-[#ffe600]">
+                            <i data-lucide="clock" class="w-6 h-6"></i>
+                            <span class="text-sm md:text-xl font-semibold text-gray-300">ম্যাচ শুরু হতে বাকি:</span>
+                            <span class="countdown-timer text-[#ff003c]" data-time="${ev.time}">...</span>
+                        </div>
+
+                        <div class="flex flex-col md:flex-row gap-4 mt-6">
+                            <button onclick="renderRegistration('${ev.id}')" class="btn-primary px-8 py-3 rounded font-bold text-lg">
+                                এখনই রেজিস্ট্রেশন করুন
+                            </button>
+                            <button onclick="renderSlots('${ev.id}')" class="glass-card text-white px-8 py-3 rounded border border-gray-700 hover:border-[#ffe600]">
+                                স্লটগুলো দেখুন
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            // Notice Section
+            let noticesHtml = STATE.notices.length > 0 ? 
+                STATE.notices.map(n => `<div class="bg-yellow-900/30 border border-yellow-700 p-3 rounded mb-2 text-sm">
+                                            <p class="text-yellow-300 font-bold flex items-center"><i data-lucide="alert-triangle" class="w-4 h-4 mr-2"></i> নোটিশ: ${n.title}</p>
+                                            <p class="text-gray-200 mt-1">${n.content}</p>
+                                        </div>`).join('')
+                : '<p class="text-center text-gray-500 py-4">এই মুহূর্তে কোনো নোটিশ নেই।</p>';
+
+
+            app.innerHTML = `
+                <div class="text-center mb-10">
+                    <h1 class="text-4xl md:text-5xl font-extrabold neon-text">ইনফার্নো কাপ <span class="text-[#ffe600]">টুর্নামেন্ট</span></h1>
+                    <p class="text-gray-400 mt-2 text-lg">আপনার পছন্দের ইভেন্টটি বাছাই করে যুদ্ধে নামুন।</p>
+                </div>
+                
+                <div class="max-w-5xl mx-auto space-y-6">
+                    <h3 class="text-2xl font-bold text-[#ff003c] border-b border-[#ff003c] pb-2">গুরুত্বপূর্ণ ঘোষণা</h3>
+                    ${noticesHtml}
+                </div>
+
+                <div class="max-w-5xl mx-auto space-y-10">
+                    <h3 class="text-2xl font-bold text-[#ff003c] border-b border-[#ff003c] pb-2">আসন্ন ইভেন্টসমূহ</h3>
+                    ${eventsHtml}
+                </div>
+            `;
+            lucide.createIcons();
+            updateCountdowns();
+        }
+
+        // 2. রেজিস্ট্রেশন পেজ (আগের মতো)
+        function renderRegistration(preSelectedEventId = null) {
+            setActiveNav('reg');
+            const app = document.getElementById('app');
+            
+            // Build Event Options
+            let options = `<option value="">-- ইভেন্ট বাছাই করুন --</option>`;
+            STATE.events.forEach(ev => {
+                const selected = ev.id == preSelectedEventId ? 'selected' : '';
+                options += `<option value="${ev.id}" ${selected}>${ev.name} (ফি: ${ev.fee})</option>`;
+            });
+
+            app.innerHTML = `
+                <div class="max-w-2xl mx-auto glass-card p-8 rounded-xl">
+                    <h2 class="text-2xl font-bold mb-6 text-center border-b border-[#ff003c] inline-block pb-2 neon-text">টিম রেজিস্ট্রেশন ফরম</h2>
+                    
+                    <form onsubmit="handleRegisterSubmit(event)">
+                        <div class="mb-4">
+                            <label class="block text-gray-400 text-sm mb-1">ইভেন্ট বাছাই করুন</label>
+                            <select id="regEventId" required class="w-full p-3 custom-input">
+                                ${options}
+                            </select>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div>
+                                <label class="block text-gray-400 text-sm mb-1">টিম নাম</label>
+                                <input type="text" id="regTeamName" required placeholder="উদাহরণ: Team Inferno" class="w-full p-3 custom-input">
+                            </div>
+                            <div>
+                                <label class="block text-gray-400 text-sm mb-1">লিডারের ফোন নম্বর (WhatsApp)</label>
+                                <input type="tel" id="regPhone" required placeholder="017xxxxxxxx" class="w-full p-3 custom-input">
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="block text-gray-400 text-sm mb-1">খেলোয়াড়দের তালিকা (IGN, লাইন বাই লাইন)</label>
+                            <textarea id="regPlayers" required rows="4" placeholder="Player 1 IGN&#10;Player 2 IGN&#10;Player 3 IGN&#10;Player 4 IGN" class="w-full p-3 custom-input"></textarea>
+                        </div>
+
+                        <div class="bg-black/40 p-4 rounded mb-6 border border-gray-700">
+                            <h3 class="text-[#ffe600] font-bold text-sm mb-2">পেমেন্ট তথ্য</h3>
+                            <div class="grid grid-cols-2 gap-4">
+                                <input type="text" id="regMethod" placeholder="মাধ্যম (Bkash/Nagad)" class="w-full p-3 custom-input">
+                                <input type="text" id="regTrx" placeholder="ট্রানস্যাকশন আইডি (শেষ ৪ সংখ্যা)" class="w-full p-3 custom-input">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full btn-primary py-3 rounded font-bold text-lg">রেজিস্ট্রেশন জমা দিন</button>
+                    </form>
+                </div>
+            `;
+        }
+        async function handleRegisterSubmit(e) {
+            e.preventDefault();
+            const eventId = document.getElementById('regEventId').value;
+            const eventIndex = STATE.events.findIndex(ev => ev.id == eventId);
+
+            if (eventIndex === -1) return alert("অনুগ্রহ করে একটি ইভেন্ট বাছাই করুন।");
+
+            const ev = STATE.events[eventIndex];
+            const approvedCount = ev.teams.filter(t => t.status === 'approved').length;
+            if (approvedCount >= ev.slots) return alert("দুঃখিত! এই ইভেন্টের স্লট পূর্ণ হয়ে গেছে।");
+
+
+            const newTeam = {
+                id: Date.now(),
+                name: document.getElementById('regTeamName').value,
+                leaderPhone: document.getElementById('regPhone').value,
+                players: document.getElementById('regPlayers').value,
+                method: document.getElementById('regMethod').value,
+                trx: document.getElementById('regTrx').value,
+                status: 'pending', // pending, approved, rejected
+                paymentStatus: 'pending', // pending, verified, rejected
+                approvedAt: null
+            };
+
+            ev.teams.push(newTeam);
+            await saveData(); // Use async saveData
+            alert("আপনার রেজিস্ট্রেশন জমা হয়েছে! অ্যাডমিন অনুমোদন করলে স্লট লিস্টে দেখতে পাবেন।");
+            e.target.reset();
+            renderHome();
+        }
+
+
+        // 3. স্লট পেজ (আগের মতো)
+        function renderSlots(activeEventId = null) {
+            setActiveNav('slots');
+            const app = document.getElementById('app');
+            
+            if (!activeEventId && STATE.events.length > 0) activeEventId = STATE.events[0].id;
+            
+            const activeEvent = STATE.events.find(e => e.id == activeEventId);
+            
+            let tabsHtml = '';
+            STATE.events.forEach(ev => {
+                const isActive = ev.id == activeEventId ? 'active' : 'glass-card border-gray-700 hover:border-[#ff003c]';
+                tabsHtml += `
+                    <button onclick="renderSlots('${ev.id}')" 
+                        class="event-tab tab-button px-4 py-2 rounded-full border text-sm font-bold transition ${isActive}">
+                        ${ev.name}
+                    </button>
+                `;
+            });
+
+            let gridHtml = '';
+            if (activeEvent) {
+                const approvedTeams = activeEvent.teams
+                    .filter(t => t.status === 'approved')
+                    .sort((a, b) => a.approvedAt - b.approvedAt);
+
+                for (let i = 0; i < activeEvent.slots; i++) {
+                    const team = approvedTeams[i];
+                    if (team) {
+                        gridHtml += `
+                            <div class="slot-box filled p-3 text-center relative flex flex-col justify-center items-center">
+                                <span class="absolute top-1 left-2 text-[10px] text-gray-800 bg-[#ffe600] px-1 rounded-sm">#${i + 1}</span>
+                                <i data-lucide="crosshair" class="w-4 h-4 mx-auto text-[#ff003c] mb-1"></i>
+                                <div class="font-bold text-sm truncate text-white neon-text">${team.name}</div>
+                            </div>
+                        `;
+                    } else {
+                        gridHtml += `
+                            <div class="slot-box empty p-3 text-center flex flex-col justify-center items-center">
+                                <span class="text-xs text-gray-600">স্লট ${i + 1}</span>
+                                <span class="text-[10px] text-gray-700">খালি</span>
+                            </div>
+                        `;
+                    }
+                }
+            }
+
+            app.innerHTML = `
+                <div class="text-center mb-6">
+                    <h2 class="text-3xl font-bold neon-text">স্লট তালিকা</h2>
+                    <p class="text-gray-400 text-sm">ইভেন্ট অনুযায়ী স্লট দেখতে নিচের ট্যাবটি ব্যবহার করুন</p>
+                </div>
+
+                <div class="flex flex-wrap justify-center gap-2 mb-8">
+                    ${tabsHtml}
+                </div>
+
+                ${activeEvent ? `
+                    <div class="glass-card p-4 rounded-lg mb-8 flex flex-col md:flex-row justify-between items-center max-w-5xl mx-auto" style="border-color: var(--secondary)">
+                        <div>
+                            <h3 class="text-xl font-bold text-[#ffe600]">${activeEvent.name}</h3>
+                            <p class="text-sm text-gray-300">ম্যাচের তারিখ ও সময়: ${new Date(activeEvent.time).toLocaleString('bn-BD')}</p>
+                        </div>
+                        <div class="text-2xl font-mono font-bold mt-2 md:mt-0 text-[#ff003c]">
+                            <span class="text-sm text-gray-400 block uppercase">ম্যাচ শুরু হতে বাকি:</span>
+                            <span class="countdown-timer" data-time="${activeEvent.time}">০ দিন ০ ঘণ্টা ০ মিনিট</span>
+                        </div>
+                    </div>
+
+                    <div class="text-center mb-6">
+                        <span class="text-lg font-bold text-white">মোট স্লট: ${activeEvent.slots}</span>
+                        <span class="text-lg font-bold text-[#ff003c] ml-4">পূরণ: ${activeEvent.teams.filter(t => t.status === 'approved').length}</span>
+                    </div>
+                    <div class="grid grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 max-w-6xl mx-auto">
+                        ${gridHtml}
+                    </div>
+                ` : '<p class="text-center text-gray-500">কোনো ইভেন্ট খুঁজে পাওয়া যায়নি।</p>'}
+            `;
+            lucide.createIcons();
+            updateCountdowns();
+        }
+
+
+        // 4. অ্যাডমিন প্যানেল (MAIN LOGIC)
+        function checkAdmin() {
+            const pin = document.getElementById('adminPin').value;
+            // Decode logic: reverse("9999") -> "9999", btoa("9999") -> "OTk5OQ=="
+            const decodedPin = atob(STATE.adminPinHash).split('').reverse().join(''); 
+            if (pin === decodedPin) {
+                sessionStorage.setItem('isAdminLoggedIn', 'true'); // Using sessionStorage for admin login
+                renderAdmin();
+            } else {
+                alert("ভুল পিন! পিনটি 9999");
+            }
+        }
+
+        function logoutAdmin() {
+            sessionStorage.removeItem('isAdminLoggedIn');
+            renderAdmin();
+        }
+
+        function renderAdmin(activeTab = 'dashboard', activeEventId = null) {
+            setActiveNav('admin');
+            const app = document.getElementById('app');
+            
+            if (!sessionStorage.getItem('isAdminLoggedIn')) {
+                app.innerHTML = `
+                    <div class="max-w-sm mx-auto glass-card p-8 rounded-xl text-center mt-10">
+                        <i data-lucide="lock" class="mx-auto mb-4 text-[#ff003c] w-12 h-12"></i>
+                        <h3 class="text-xl font-bold mb-4">অ্যাডমিন প্যানেল লগইন</h3>
+                        <input type="password" id="adminPin" placeholder="PIN লিখুন (9999)" class="w-full p-3 rounded custom-input text-center mb-4">
+                        <button onclick="checkAdmin()" class="btn-primary w-full py-2 rounded">প্রবেশ করুন</button>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            // Tab Navigation
+            const tabs = [
+                { id: 'dashboard', name: 'ড্যাশবোর্ড', icon: 'LayoutDashboard' },
+                { id: 'registration', name: 'রেজিস্ট্রেশন ম্যানেজ', icon: 'Users' },
+                { id: 'schedule', name: 'শিডিউল ও লিডারবোর্ড', icon: 'CalendarCheck' },
+                { id: 'notice', name: 'নোটিশ/ঘোষণা', icon: 'Megaphone' },
+                { id: 'event_manage', name: 'ইভেন্ট তৈরি/সংরক্ষণ', icon: 'Settings' }
+            ];
+
+            const navHtml = tabs.map(tab => `
+                <button onclick="renderAdmin('${tab.id}', '${activeEventId}')" 
+                    class="tab-button flex items-center justify-center p-3 rounded-t-lg text-sm font-bold transition 
+                    ${activeTab === tab.id ? 'active' : 'bg-gray-800 text-gray-300 hover:text-white'}">
+                    <i data-lucide="${tab.icon}" class="w-4 h-4 mr-2"></i> ${tab.name}
+                </button>
+            `).join('');
+
+            app.innerHTML = `
+                <div class="max-w-7xl mx-auto glass-card p-6 rounded-xl">
+                    <div class="flex justify-between items-center mb-6 border-b border-gray-700 pb-4">
+                        <h2 class="text-2xl font-bold text-[#ffe600]">অ্যাডমিন ড্যাশবোর্ড</h2>
+                        <button onclick="logoutAdmin()" class="text-xs bg-gray-800 text-gray-400 px-3 py-1 rounded hover:text-white">লগআউট</button>
+                    </div>
+
+                    <div class="flex flex-wrap border-b border-gray-700 mb-6">
+                        ${navHtml}
+                    </div>
+
+                    <div id="adminTabContent">
+                        ${getTabContent(activeTab, activeEventId)}
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        // Helper: Tab Content Generator
+        function getTabContent(tabId, activeEventId) {
+            switch(tabId) {
+                case 'dashboard': return renderAdminDashboard();
+                case 'registration': return renderRegistrationManagement();
+                case 'schedule': return renderScheduleLeaderboard(activeEventId);
+                case 'notice': return renderNoticeManagement();
+                case 'event_manage': return renderEventManagement();
+                default: return renderAdminDashboard();
+            }
+        }
+
+        // 12) ড্যাশবোর্ড মেট্রিক্স
+        function renderAdminDashboard() {
+            let totalRegistered = 0;
+            let totalApproved = 0;
+            let totalPending = 0;
+            let totalMatches = 0;
+            let totalSlots = 0;
+
+            STATE.events.forEach(ev => {
+                const approved = ev.teams.filter(t => t.status === 'approved').length;
+                const pending = ev.teams.filter(t => t.status === 'pending').length;
+                totalRegistered += ev.teams.length;
+                totalApproved += approved;
+                totalPending += pending;
+                totalSlots += ev.slots;
+                totalMatches += ev.schedule.length;
+            });
+            const remainingSlots = totalSlots - totalApproved;
+
+            const metrics = [
+                { title: "মোট রেজিস্ট্রেশন", value: totalRegistered, icon: "Users", color: "text-blue-400" },
+                { title: "অনুমোদিত টিম", value: totalApproved, icon: "CheckCheck", color: "text-green-400" },
+                { title: "অপেক্ষমাণ টিম", value: totalPending, icon: "Hourglass", color: "text-yellow-400" },
+                { title: "খালি স্লট", value: remainingSlots, icon: "Grid", color: "text-red-400" },
+                { title: "মোট ম্যাচ", value: totalMatches, icon: "Swords", color: "text-purple-400" },
+                { title: "মোট নোটিশ", value: STATE.notices.length, icon: "Megaphone", color: "text-orange-400" }
+            ];
+
+            return `
+                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
+                    ${metrics.map(m => `
+                        <div class="glass-card p-4 text-center border-l-4 border-gray-700 hover:border-[#ff003c]">
+                            <i data-lucide="${m.icon}" class="w-6 h-6 mx-auto mb-1 ${m.color}"></i>
+                            <p class="text-xl font-bold">${m.value}</p>
+                            <p class="text-xs text-gray-400">${m.title}</p>
+                        </div>
+                    `).join('')}
+                </div>
+                ${renderAdminRequestsHtml()}
+            `;
+        }
+
+        // 2 & 7) রেজিস্ট্রেশন ও পেমেন্ট ম্যানেজমেন্ট
+        function renderRegistrationManagement() {
+            const tabsHtml = STATE.events.map(ev => `
+                <button onclick="document.getElementById('reg_list_${ev.id}').classList.toggle('hidden')" 
+                    class="bg-gray-700 text-white px-4 py-2 rounded-lg hover:bg-gray-600 transition text-sm">
+                    ${ev.name} (টিম: ${ev.teams.length})
+                </button>
+            `).join('');
+
+            let listsHtml = '';
+            STATE.events.forEach(ev => {
+                const teams = ev.teams.sort((a, b) => b.id - a.id);
+                listsHtml += `<div id="reg_list_${ev.id}" class="hidden mt-4">
+                    <h4 class="text-xl font-bold text-[#ffe600] mb-3">${ev.name} - সমস্ত টিম</h4>
+                    ${teams.length > 0 ? teams.map(t => {
+
+                        // --- FIX APPLIED HERE ---
+                        // 1. Calculate slot number
+                        const approvedTeamsSorted = ev.teams.filter(team => team.status === 'approved').sort((a,b)=>a.approvedAt-b.approvedAt);
+                        const slotIndex = approvedTeamsSorted.findIndex(at => at.id === t.id);
+                        const slotNumber = slotIndex !== -1 ? slotIndex + 1 : 'অপেক্ষমাণ';
+
+                        // 2. Prepare the WhatsApp message content
+                        let waMessage;
+                        if (t.status === 'approved') {
+                            waMessage = `অভিনন্দন! আপনার দল "${ev.name}" টুর্নামেন্টে এপ্রুভ করা হয়েছে। স্লট নং: ${slotNumber}`;
+                        } else if (t.status === 'rejected') {
+                            waMessage = `দুঃখিত, আপনার রেজিস্ট্রেশন বাতিল করা হয়েছে। কারণ: পেমেন্ট সঠিক নয় / স্লট পূর্ণ। পুনরায় চেষ্টা করুন।`;
+                        } else {
+                            waMessage = `আপনার রেজিস্ট্রেশন "${ev.name}" এর জন্য অপেক্ষমাণ। পেমেন্ট: ${t.method || 'N/A'}, TrxID: ${t.trx || 'N/A'}`;
+                        }
+                        // 3. Use waMessage variable for textarea content and URL encoding
+                        // --- END FIX ---
+                        
+                        return `
+                        <div class="bg-gray-900 p-4 mb-3 rounded-lg border-l-4 ${
+                            t.status === 'approved' ? 'border-green-500' : t.status === 'rejected' ? 'border-red-500' : 'border-yellow-500'
+                        }">
+                            <div class="flex justify-between items-start mb-2">
+                                <p class="font-bold text-lg">${t.name} <span class="text-xs text-gray-500 ml-2">(${t.status === 'approved' ? `স্লট ${slotNumber}` : 'অপেক্ষমাণ'})</span></p>
+                                <div class="flex gap-2">
+                                    <button onclick="approveTeam(${ev.id}, ${t.id})" class="text-green-400 hover:text-green-300 text-sm font-bold flex items-center ${t.status === 'approved' ? 'opacity-50 cursor-not-allowed' : ''}" ${t.status === 'approved' ? 'disabled' : ''}>
+                                        <i data-lucide="check-circle" class="w-4 h-4 mr-1"></i> অনুমোদন
+                                    </button>
+                                    <button onclick="rejectTeam(${ev.id}, ${t.id})" class="text-red-400 hover:text-red-300 text-sm font-bold flex items-center">
+                                        <i data-lucide="x-circle" class="w-4 h-4 mr-1"></i> বাতিল
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <p class="text-sm text-gray-400">লিডারের ফোন: ${t.leaderPhone}</p>
+                            <p class="text-sm text-gray-400">প্লেয়ার: ${t.players.split('\n').slice(0, 2).join(', ')}...</p>
+                            
+                            <div class="mt-3 p-2 border-t border-gray-700">
+                                <p class="text-xs font-bold ${t.paymentStatus === 'verified' ? 'text-green-300' : 'text-yellow-300'}">পেমেন্ট স্ট্যাটাস: ${t.paymentStatus === 'verified' ? 'যাচাইকৃত ✔️' : t.paymentStatus === 'rejected' ? 'বাতিল ❌' : 'অপেক্ষমাণ ⏳'}</p>
+                                <p class="text-xs text-gray-500">মাধ্যম: ${t.method || 'N/A'} | TrxID: ${t.trx || 'N/A'}</p>
+                                <div class="flex gap-2 mt-2">
+                                    <button onclick="setPaymentStatus(${ev.id}, ${t.id}, 'verified')" class="text-green-500 text-[10px] bg-green-900/50 px-2 py-1 rounded">✔ যাচাই করুন</button>
+                                    <button onclick="setPaymentStatus(${ev.id}, ${t.id}, 'rejected')" class="text-red-500 text-[10px] bg-red-900/50 px-2 py-1 rounded">❌ ভুল পেমেন্ট</button>
+                                </div>
+                            </div>
+                            
+                            <div class="mt-3 p-2 border-t border-gray-800">
+                                <p class="text-xs text-gray-500 mb-1">মেসেজ টেমপ্লেট:</p>
+                                <textarea id="msg_${t.id}" class="w-full p-2 custom-input text-xs" rows="2" readonly>${waMessage}</textarea>
+                                <button onclick="copyToClipboard('msg_${t.id}')" class="bg-blue-600 hover:bg-blue-500 text-white text-[10px] px-2 py-1 rounded mt-1">কপি করুন</button>
+                                <a href="https://wa.me/${t.leaderPhone}?text=${encodeURIComponent(waMessage)}" target="_blank" class="bg-green-600 hover:bg-green-500 text-white text-[10px] px-2 py-1 rounded ml-2">WhatsApp পাঠান</a>
+                            </div>
+
+                        </div>
+                    `}).join('') : '<p class="text-gray-500">এই ইভেন্টে কোনো টিম নেই।</p>'}
+                </div>`;
+            });
+
+            return `
+                <div class="mb-6 flex flex-wrap gap-3">${tabsHtml}</div>
+                ${listsHtml}
+            `;
+        }
+
+        function renderAdminRequestsHtml() {
+            let html = '';
+            STATE.events.forEach(ev => {
+                const pending = ev.teams.filter(t => t.status === 'pending');
+                if(pending.length > 0) {
+                    html += `<div class="mb-6 p-4 glass-card" style="border-color: rgba(255, 230, 0, 0.3);">
+                                <h4 class="font-bold text-lg mb-3 text-[#ffe600] border-b border-gray-700 pb-2">${ev.name} (অপেক্ষমাণ: ${pending.length})</h4>`;
+                    pending.forEach(t => {
+                        html += `
+                            <div class="flex flex-col md:flex-row justify-between items-center bg-black/30 p-3 mb-2 rounded border-l-4 border-yellow-600">
+                                <div class="w-full md:w-auto mb-2 md:mb-0">
+                                    <p class="font-bold text-white">${t.name}</p>
+                                    <p class="text-xs text-gray-400">ফোন: ${t.leaderPhone} | Trx: ${t.trx || 'N/A'}</p>
+                                </div>
+                                <div class="flex gap-3">
+                                    <button onclick="approveTeam(${ev.id}, ${t.id})" class="bg-green-600 text-white px-3 py-1 rounded text-sm hover:bg-green-500 transition">অনুমোদন</button>
+                                    <button onclick="rejectTeam(${ev.id}, ${t.id})" class="bg-red-600 text-white px-3 py-1 rounded text-sm hover:bg-red-500 transition">বাতিল</button>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    html += `</div>`;
+                }
+            });
+            return html || '<p class="text-gray-500 text-center py-5">কোনো অপেক্ষমাণ আবেদন নেই।</p>';
+        }
+
+        async function setPaymentStatus(eventId, teamId, status) {
+            const ev = STATE.events.find(e => e.id === eventId);
+            const team = ev.teams.find(t => t.id === teamId);
+            team.paymentStatus = status;
+            await saveData();
+            renderAdmin('registration');
+        }
+
+        async function approveTeam(eventId, teamId) {
+            const ev = STATE.events.find(e => e.id === eventId);
+            const team = ev.teams.find(t => t.id === teamId);
+            const approvedCount = ev.teams.filter(t => t.status === 'approved').length;
+
+            if(approvedCount >= ev.slots) return alert("দুঃখিত! এই ইভেন্টের স্লট পূর্ণ।");
+
+            team.status = 'approved';
+            team.approvedAt = Date.now();
+            team.paymentStatus = team.paymentStatus === 'pending' ? 'verified' : team.paymentStatus;
+            await saveData();
+            renderAdmin('registration');
+            // Show auto SMS template for copy
+            alert(`"${team.name}" টিমটিকে সফলভাবে অনুমোদন দেওয়া হয়েছে! টেমপ্লেট কপি করতে রেজিস্ট্রেশন ট্যাবে দেখুন।`);
+        }
+
+        async function rejectTeam(eventId, teamId) {
+            if(!confirm("আপনি কি নিশ্চিত এই আবেদনটি বাতিল করতে চান?")) return;
+            const ev = STATE.events.find(e => e.id === eventId);
+            const team = ev.teams.find(t => t.id === teamId);
+            team.status = 'rejected';
+            team.approvedAt = null;
+            await saveData();
+            renderAdmin('registration');
+            alert(`"${team.name}" এর রেজিস্ট্রেশন বাতিল করা হয়েছে।`);
+        }
+        
+        // 5, 6, 9) শিডিউল ও লিডারবোর্ড ম্যানেজমেন্ট
+        function renderScheduleLeaderboard(activeEventId) {
+            if (!activeEventId && STATE.events.length > 0) activeEventId = STATE.events[0].id;
+            const activeEvent = STATE.events.find(e => e.id == activeEventId);
+            if (!activeEvent) return '<p class="text-center text-gray-500">কোনো ইভেন্ট খুঁজে পাওয়া যায়নি।</p>';
+
+            const eventSelector = STATE.events.map(ev => `
+                <button onclick="renderAdmin('schedule', '${ev.id}')" class="tab-button px-4 py-2 rounded-lg text-sm ${ev.id == activeEventId ? 'active' : 'bg-gray-700 hover:bg-gray-600'}">${ev.name}</button>
+            `).join('');
+
+            // NEW: Generate Overall Leaderboard
+            const overallLeaderboard = calculateOverallLeaderboard(activeEvent);
+            const overallLeaderboardHtml = renderOverallLeaderboardView(overallLeaderboard);
+
+            // Schedule Creation Form
+            const scheduleForm = `
+                <div class="glass-card p-4 border border-[#ffe600] mb-6">
+                    <h5 class="font-bold text-[#ffe600] mb-3">নতুন ম্যাচ শিডিউল করুন</h5>
+                    <form onsubmit="handleAddSchedule(event, '${activeEventId}')" class="grid grid-cols-2 md:grid-cols-5 gap-3">
+                        <input type="datetime-local" id="schDate" required class="p-2 custom-input">
+                        <select id="schMap" required class="p-2 custom-input">
+                            <option value="">ম্যাপ বাছাই</option>
+                            <option value="Bermuda (BR)">Bermuda (BR)</option>
+                            <option value="Purgatory (BR)">Purgatory (BR)</option>
+                            <option value="Kalahari (BR)">Kalahari (BR)</option>
+                            <option value="Clash Squad (CS)">Clash Squad (CS)</option>
+                        </select>
+                        <input type="text" id="schGroup" placeholder="গ্রুপ (যেমন: A1/Final)" required class="p-2 custom-input">
+                        <button type="submit" class="col-span-2 md:col-span-2 btn-primary py-2 rounded">শিডিউল যোগ করুন</button>
+                    </form>
+                </div>
+            `;
+            
+            // Current Schedules
+            const schedulesHtml = activeEvent.schedule.map(sch => {
+                const leaderboard = generateLeaderboard(activeEvent, sch);
+                const isCompleted = leaderboard.length > 0;
+                
+                return `
+                    <div class="glass-card p-4 mb-4 border-l-4 ${isCompleted ? 'border-green-500' : 'border-yellow-500'}">
+                        <div class="flex justify-between items-start mb-2">
+                            <div>
+                                <p class="font-bold text-lg">${sch.group} - ${sch.map}</p>
+                                <p class="text-sm text-gray-400">সময়: ${new Date(sch.date).toLocaleString('bn-BD')}</p>
+                            </div>
+                            <div class="flex gap-2 text-sm">
+                                <button onclick="deleteSchedule('${activeEventId}', ${sch.matchId})" class="text-red-400 hover:text-red-300">মুছুন</button>
+                            </div>
+                        </div>
+
+                        <div class="border-t border-gray-700 pt-2 mt-2">
+                            <p class="text-xs text-gray-500 mb-1">রুম আইডি প্রুফ:</p>
+                            ${sch.roomInfo ? `<img src="${sch.roomInfo}" class="w-full max-h-40 object-contain rounded mb-2">` : ''}
+                            <input type="file" onchange="uploadFile('${activeEventId}', ${sch.matchId}, this.files[0], 'room')" class="text-xs w-full p-1 custom-input" accept="image/*">
+                        </div>
+
+                        <div class="mt-4 p-3 bg-black/40 rounded">
+                            <h6 class="font-bold text-[#ff003c] mb-2">লিডারবোর্ড পয়েন্ট ইনপুট</h6>
+                            <form onsubmit="handleLeaderboardUpdate(event, '${activeEventId}', ${sch.matchId})">
+                                <div id="leaderboard_input_${sch.matchId}" class="space-y-2">
+                                    <p class="text-gray-500 text-sm">অনুমোদিত টিমের নাম ও স্কোর দিন (টিম_নাম, কিল, প্লেসমেন্ট):</p>
+                                    <textarea id="leaderboard_data_${sch.matchId}" rows="6" class="w-full p-2 custom-input text-xs" placeholder="টিম_১, কিল, প্লেসমেন্ট&#10;টিম_২, কিল, প্লেসমেন্ট&#10;...">${sch.results ? sch.results.map(r => `${activeEvent.teams.find(t => t.id === r.teamId)?.name || 'Unknown'}, ${r.kill}, ${r.placement}`).join('\n') : ''}</textarea>
+                                </div>
+                                <button type="submit" class="bg-green-600 hover:bg-green-500 text-white w-full py-2 rounded mt-2 text-sm">পয়েন্ট সংরক্ষণ</ণ>
+                            </form>
+                        </div>
+                        
+                        ${isCompleted ? renderLeaderboardView(leaderboard) : ''}
+                    </div>
+                `;
+            }).join('');
+
+
+            return `
+                <div class="mb-4 flex flex-wrap gap-2">${eventSelector}</div>
+                <h4 class="text-2xl font-bold text-[#ff003c] mb-4">${activeEvent.name} - শিডিউল ও লিডারবোর্ড</h4>
+
+                <div class="glass-card p-4 mb-6 border-l-4 border-secondary">
+                    <h5 class="font-bold text-xl text-secondary mb-3">টুর্নামেন্টের ওভারঅল লিডারবোর্ড</h5>
+                    ${overallLeaderboardHtml}
+                </div>
+                
+                ${scheduleForm}
+                <div id="currentSchedules">
+                    ${schedulesHtml || '<p class="text-center text-gray-500 py-4">কোনো শিডিউল তৈরি হয়নি।</p>'}
+                </div>
+            `;
+        }
+        
+        // NEW: Function to render the overall leaderboard for admin view
+        function renderOverallLeaderboardView(leaderboard) {
+            if (leaderboard.length === 0) return '<p class="text-gray-500 text-sm">কোনো স্কোর ইনপুট করা হয়নি।</p>';
+
+            return `
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm data-table">
+                        <thead class="bg-gray-800">
+                            <tr>
+                                <th class="p-2 text-center">র‍্যাঙ্ক</th>
+                                <th class="p-2 text-left">দলের নাম</th>
+                                <th class="p-2 text-center">মোট কিল</th>
+                                <th class="p-2 text-center">মোট প্লেসমেন্ট</th>
+                                <th class="p-2 text-center">মোট পয়েন্ট</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${leaderboard.map((r, i) => `
+                                <tr class="${i < 3 ? 'bg-yellow-900/40 text-white font-bold' : i % 2 === 0 ? 'bg-gray-900/50' : ''}">
+                                    <td class="p-2 text-center">${i + 1}</td>
+                                    <td class="p-2 text-left">${r.teamName}</td>
+                                    <td class="p-2 text-center">${r.killPoints}</td>
+                                    <td class="p-2 text-center">${r.placementPoints}</td>
+                                    <td class="p-2 text-center text-primary font-bold">${r.totalPoints}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+        // END NEW FUNCTION
+
+        function renderLeaderboardView(leaderboard) {
+            return `
+                <div class="mt-4 border-t border-gray-700 pt-3">
+                    <h6 class="font-bold text-[#ffe600] mb-2">লিডারবোর্ড (প্রকাশিত)</h6>
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-800">
+                            <tr>
+                                <th class="p-1 text-left">#</th>
+                                <th class="p-1 text-left">টিম</th>
+                                <th class="p-1">কিল</th>
+                                <th class="p-1">প্লেসমেন্ট</th>
+                                <th class="p-1">মোট পয়েন্ট</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${leaderboard.map((r, i) => `
+                                <tr class="${i < 3 ? 'bg-yellow-900/40 text-yellow-300' : i % 2 === 0 ? 'bg-gray-900' : 'bg-gray-800'}">
+                                    <td class="p-1">${i + 1}</td>
+                                    <td class="p-1 text-left font-semibold">${r.name}</td>
+                                    <td class="p-1">${r.kill}</td>
+                                    <td class="p-1">${r.placement}</td>
+                                    <td class="p-1 font-bold">${r.total}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function generateLeaderboard(event, match) {
+            if (!match.results || match.results.length === 0) return [];
+            
+            const leaderboard = match.results.map(res => {
+                const team = event.teams.find(t => t.id === res.teamId);
+                return {
+                    name: team ? team.name : 'Unknown',
+                    kill: parseInt(res.kill) || 0,
+                    placement: parseInt(res.placement) || 0,
+                    total: (parseInt(res.kill) || 0) + (parseInt(res.placement) || 0)
+                };
+            }).sort((a, b) => b.total - a.total); 
+            
+            return leaderboard;
+        }
+
+
+        async function handleAddSchedule(e, eventId) {
+            e.preventDefault();
+            const ev = STATE.events.find(e => e.id == eventId);
+            ev.schedule.push({
+                matchId: Date.now(),
+                date: document.getElementById('schDate').value,
+                map: document.getElementById('schMap').value,
+                group: document.getElementById('schGroup').value,
+                isPublished: true,
+                roomInfo: null,
+                results: []
+            });
+            await saveData();
+            renderAdmin('schedule', eventId);
+        }
+
+        async function deleteSchedule(eventId, matchId) {
+             if(!confirm("আপনি কি নিশ্চিত এই শিডিউলটি মুছতে চান?")) return;
+            const ev = STATE.events.find(e => e.id == eventId);
+            ev.schedule = ev.schedule.filter(s => s.matchId != matchId);
+            await saveData();
+            renderAdmin('schedule', eventId);
+        }
+        
+        async function uploadFile(eventId, matchId, file, type) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const ev = STATE.events.find(e => e.id == eventId);
+                const sch = ev.schedule.find(s => s.matchId == matchId);
+                if (type === 'room') {
+                    sch.roomInfo = e.target.result; // Base64 Data URL
+                    alert("রুম আইডি স্ক্রিনশট সফলভাবে আপলোড হয়েছে।");
+                }
+                await saveData();
+                renderAdmin('schedule', eventId);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function handleLeaderboardUpdate(e, eventId, matchId) {
+            e.preventDefault();
+            const ev = STATE.events.find(e => e.id == eventId);
+            const sch = ev.schedule.find(s => s.matchId == matchId);
+            const dataText = document.getElementById(`leaderboard_data_${matchId}`).value;
+            const lines = dataText.split('\n').filter(line => line.trim() !== '');
+
+            const results = [];
+            const approvedTeams = ev.teams.filter(t => t.status === 'approved');
+
+            for (const line of lines) {
+                const parts = line.split(',').map(s => s.trim());
+                if (parts.length < 3) continue;
+
+                const teamName = parts[0];
+                const kill = parseInt(parts[1]);
+                const placement = parseInt(parts[2]);
+
+                const team = approvedTeams.find(t => t.name.toLowerCase() === teamName.toLowerCase());
+
+                if (team && !isNaN(kill) && !isNaN(placement)) {
+                    results.push({
+                        teamId: team.id,
+                        kill: kill,
+                        placement: placement
+                    });
+                } else {
+                    console.error(`Skipping invalid entry: ${line}`);
+                }
+            }
+            
+            sch.results = results;
+            await saveData();
+            renderAdmin('schedule', eventId);
+            alert("লিডারবোর্ড পয়েন্ট সফলভাবে আপডেট করা হয়েছে।");
+        }
+
+
+        // 4) নোটিশ/ঘোষণা ম্যানেজমেন্ট
+        function renderNoticeManagement() {
+            const listHtml = STATE.notices.map((n, i) => `
+                <div class="glass-card p-3 mb-3 flex justify-between items-center border-l-4 border-[#ffe600]">
+                    <div>
+                        <p class="font-bold text-lg text-[#ffe600]">${n.title}</p>
+                        <p class="text-sm text-gray-400">${n.content}</p>
+                    </div>
+                    <button onclick="deleteNotice(${i})" class="text-red-400 hover:text-red-300 text-sm">মুছুন</button>
+                </div>
+            `).join('');
+
+            return `
+                <div class="glass-card p-4 border border-[#ff003c] mb-6">
+                    <h5 class="font-bold text-[#ff003c] mb-3">নতুন নোটিশ যোগ করুন</h5>
+                    <form onsubmit="handleAddNotice(event)">
+                        <input type="text" id="noticeTitle" placeholder="শিরোনাম (যেমন: ম্যাচ বিলম্ব)" required class="w-full p-2 custom-input mb-2">
+                        <textarea id="noticeContent" rows="3" placeholder="ঘোষণার মূল বার্তা..." required class="w-full p-2 custom-input mb-2"></textarea>
+                        <button type="submit" class="btn-primary py-2 rounded w-full">নোটিশ প্রকাশ করুন</button>
+                    </form>
+                </div>
+                <h4 class="text-xl font-bold text-[#ff003c] mb-3">বর্তমান নোটিশসমূহ</h4>
+                ${listHtml || '<p class="text-gray-500">এখনও কোনো নোটিশ প্রকাশ করা হয়নি।</p>'}
+            `;
+        }
+
+        async function handleAddNotice(e) {
+            e.preventDefault();
+            STATE.notices.unshift({
+                title: document.getElementById('noticeTitle').value,
+                content: document.getElementById('noticeContent').value,
+                date: new Date().toLocaleString('bn-BD')
+            });
+            await saveData();
+            renderAdmin('notice');
+            alert("নোটিশ সফলভাবে প্রকাশ করা হয়েছে।");
+        }
+
+        async function deleteNotice(index) {
+             if(!confirm("আপনি কি নিশ্চিত এই নোটিশটি মুছতে চান?")) return;
+            STATE.notices.splice(index, 1);
+            await saveData();
+            renderAdmin('notice');
+        }
+
+        // 10) ইভেন্ট তৈরি ও আর্কাইভ ম্যানেজমেন্ট
+        function renderEventManagement() {
+             const createForm = `
+                <div class="glass-card p-4 border border-[#ff003c] mb-6">
+                    <h3 class="text-lg font-bold mb-3 neon-text">নতুন ইভেন্ট তৈরি করুন</h3>
+                    <form onsubmit="handleCreateEvent(event)" class="grid grid-cols-1 md:grid-cols-5 gap-3">
+                        <input id="newEvName" type="text" placeholder="ইভেন্টের নাম" required class="p-3 rounded custom-input col-span-1 md:col-span-2">
+                        <input id="newEvSlots" type="number" placeholder="মোট স্লট (সংখ্যা)" required class="p-3 rounded custom-input">
+                        <input id="newEvFee" type="text" placeholder="ফি (যেমন: 250 টাকা)" required class="p-3 rounded custom-input">
+                        <input id="newEvTime" type="datetime-local" required class="p-3 rounded custom-input">
+                        <button type="submit" class="col-span-1 md:col-span-5 btn-primary py-3 rounded font-bold mt-2">ইভেন্ট তৈরি করুন</button>
+                    </form>
+                </div>
+            `;
+
+            const currentEvents = STATE.events.map(ev => `
+                <div class="glass-card p-4 mb-3 flex justify-between items-center border-l-4 border-[#ffe600]">
+                    <div>
+                        <p class="font-bold text-lg">${ev.name}</p>
+                        <p class="text-sm text-gray-400">স্লট: ${ev.slots} | ফি: ${ev.fee} | ম্যাচ: ${new Date(ev.time).toLocaleDateString('bn-BD')}</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="archiveEvent(${ev.id})" class="bg-purple-600 hover:bg-purple-500 text-white text-xs px-3 py-1 rounded">আর্কাইভ</button>
+                    </div>
+                </div>
+            `).join('');
+
+             return `
+                ${createForm}
+                <h4 class="text-xl font-bold text-[#ff003c] mb-3">সক্রিয় ইভেন্টসমূহ</h4>
+                ${currentEvents || '<p class="text-gray-500">এই মুহূর্তে কোনো সক্রিয় ইভেন্ট নেই।</p>'}
+             `;
+        }
+        
+        async function handleCreateEvent(e) {
+            e.preventDefault();
+            createEvent(
+                document.getElementById('newEvName').value,
+                document.getElementById('newEvSlots').value,
+                document.getElementById('newEvFee').value,
+                document.getElementById('newEvTime').value
+            );
+            await saveData();
+            alert("ইভেন্ট সফলভাবে তৈরি হয়েছে!");
+            renderAdmin('event_manage');
+        }
+
+        async function archiveEvent(eventId) {
+            const evIndex = STATE.events.findIndex(e => e.id == eventId);
+            if(evIndex === -1) return;
+
+            const ev = STATE.events[evIndex];
+
+            if(confirm(`আপনি কি নিশ্চিত "${ev.name}" ইভেন্টটি আর্কাইভ করতে চান? সমস্ত ডেটা সংরক্ষিত হবে।`)) {
+                 ev.archive = {
+                    date: new Date().toLocaleDateString('bn-BD'),
+                    totalTeams: ev.teams.length,
+                    finalLeaderboard: ev.schedule.length > 0 ? generateLeaderboard(ev, ev.schedule[ev.schedule.length - 1]) : []
+                 };
+                // Remove from active list
+                STATE.events.splice(evIndex, 1); 
+                await saveData();
+                alert(`"${ev.name}" সফলভাবে আর্কাইভ করা হয়েছে।`);
+                renderAdmin('event_manage');
+            }
+        }
+
+        // 11) Utility for Copying Text
+        function copyToClipboard(elementId) {
+            const copyText = document.getElementById(elementId);
+            
+            try {
+                copyText.select();
+                copyText.setSelectionRange(0, 99999); 
+                document.execCommand('copy');
+                alert("মেসেজটি ক্লিপবোর্ডে কপি করা হয়েছে!");
+            } catch (err) {
+                alert("কপি করা যায়নি, অনুগ্রহ করে ম্যানুয়ালি কপি করুন।");
+            }
+        }
+
+        // Reset All Data (Caution)
+        async function resetAllData() {
+            if(confirm("সতর্কতা: এটি সমস্ত টুর্নামেন্ট ডেটা (টিম, ইভেন্ট) মুছে দেবে। আপনি কি নিশ্চিত?")) {
+                await dataRef.delete(); // Delete the Firestore document
+                sessionStorage.clear();
+                alert("সমস্ত ডেটা মুছে ফেলা হয়েছে। পেজ রিফ্রেশ হচ্ছে।");
+                location.reload();
+            }
+        }
+    </script>
+</body>
+</html>
